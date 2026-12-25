@@ -1,122 +1,121 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+﻿import { useState } from "react";
+import "./App.css";
 
-function App() {
-  const [count, setCount] = useState(0)
+const API_BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
+const CATEGORIES = ["All", "UPI", "Cards", "Loans", "Accounts", "Disputes"];
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+export default function App() {
+const [question, setQuestion] = useState("");
+const [category, setCategory] = useState("All");
+const [conversationId] = useState(() => `web-${Date.now()}`);
+const [messages, setMessages] = useState([
+{
+  role: "assistant",
+  text: "Ask a FinBase support question. Answers are grounded in the indexed PDFs and cite document, section, and page.",
+  sources: [],
+  grounded: true,
+},
+]);
+const [loading, setLoading] = useState(false);
+const [error, setError] = useState("");
 
-      <div className="ticks"></div>
+async function handleSubmit(e) {
+e.preventDefault();
+const trimmed = question.trim();
+if (!trimmed || loading) return;
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+setError("");
+setMessages((prev) => [...prev, { role: "user", text: trimmed }]);
+setQuestion("");
+setLoading(true);
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+try {
+  const payload = {
+    question: trimmed,
+    conversation_id: conversationId,
+  };
+  if (category !== "All") {
+    payload.category = category;
+  }
+
+  const res = await fetch(`${API_BASE}/api/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const detail = await res.text();
+    throw new Error(`HTTP ${res.status}: ${detail}`);
+  }
+
+  const data = await res.json();
+  setMessages((prev) => [
+    ...prev,
+    {
+      role: "assistant",
+      text: data.answer || "No answer returned.",
+      sources: Array.isArray(data.sources) ? data.sources : [],
+      grounded: Boolean(data.grounded),
+    },
+  ]);
+} catch (err) {
+  setError(err.message || "Failed to reach FinBase backend.");
+} finally {
+  setLoading(false);
+}
 }
 
-export default App
+return (
+<main className="fb-shell">
+  <header className="fb-header">
+    <div>
+      <h1>FinBase Support Assistant</h1>
+      <p className="fb-sub">Grounded RAG over 6 financial PDFs</p>
+    </div>
+    <label className="fb-filter">
+      Category
+      <select value={category} onChange={(e) => setCategory(e.target.value)}>
+        {CATEGORIES.map((c) => (
+          <option key={c} value={c}>
+            {c}
+          </option>
+        ))}
+      </select>
+    </label>
+  </header>
+
+  <section className="fb-messages" aria-live="polite">
+    {messages.map((m, idx) => (
+      <article key={idx} className={`fb-msg fb-${m.role}`}>
+        <div className="fb-text">{m.text}</div>
+        {m.role === "assistant" && m.sources && m.sources.length > 0 && (
+          <ul className="fb-sources">
+            {m.sources.map((s, i) => (
+              <li key={i}>
+                {s.document} · {s.section} · p.{s.page}
+              </li>
+            ))}
+          </ul>
+        )}
+      </article>
+    ))}
+    {loading && <div className="fb-status">Searching knowledge base...</div>}
+    {error && <div className="fb-error">{error}</div>}
+  </section>
+
+  <form className="fb-form" onSubmit={handleSubmit}>
+    <input
+      type="text"
+      value={question}
+      onChange={(e) => setQuestion(e.target.value)}
+      placeholder="Ask about UPI disputes, limits, fees, or policies..."
+      disabled={loading}
+    />
+    <button type="submit" disabled={loading || !question.trim()}>
+      Send
+    </button>
+  </form>
+</main>
+);
+}
