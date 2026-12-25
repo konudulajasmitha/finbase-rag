@@ -68,5 +68,21 @@ def chat(req: ChatRequest, store: FinBaseVectorStore = Depends(get_store)):
     resp = client.models.generate_content(model=LLM_MODEL, contents=prompt)
     answer = (resp.text or ABSTAIN_MSG).strip()
 
+    lower_ans = answer.lower()
+    abstained = (not resp.text) or any(
+        phrase in lower_ans
+        for phrase in (
+            "unavailable",
+            "not available",
+            "not mentioned",
+            "not in the provided context",
+            "cannot find",
+            "couldn't find",
+            "do not have information",
+        )
+    )
+    if abstained:
+        return {"answer": answer or ABSTAIN_MSG, "sources": [], "grounded": False}
+
     hist.append({"q": question, "a": answer})
     return {"answer": answer, "sources": sources, "grounded": True}

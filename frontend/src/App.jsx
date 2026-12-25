@@ -89,7 +89,7 @@ return (
     {messages.map((m, idx) => (
       <article key={idx} className={`fb-msg fb-${m.role}`}>
         <div className="fb-text">{m.text}</div>
-        {m.role === "assistant" && m.sources && m.sources.length > 0 && (
+        {m.role === "assistant" && m.grounded && m.sources && m.sources.length > 0 && (
           <ul className="fb-sources">
             {m.sources.map((s, i) => (
               <li key={i}>
