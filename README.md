@@ -15,6 +15,8 @@ D:\finbase-venv\.venv\Scripts\Activate.ps1
 $env:PYTHONPATH = "."
 $env:HF_HOME = "D:\hf-cache"
 uvicorn main:app --host 127.0.0.1 --port 8000 --reload
+Run Frontend
+PowerShell
 cd C:\Users\DELL\finbase-rag\frontend
 npm install
 npm run dev
